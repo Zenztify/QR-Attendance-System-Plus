@@ -1,0 +1,147 @@
+SET FOREIGN_KEY_CHECKS=0;
+USE qr_attendance;
+
+DROP TABLE IF EXISTS StudentQRscan;
+DROP TABLE IF EXISTS AttendanceRecord;
+DROP TABLE IF EXISTS QRCode;
+DROP TABLE IF EXISTS ClassSession;
+DROP TABLE IF EXISTS CourseRegistration;
+DROP TABLE IF EXISTS Course;
+DROP TABLE IF EXISTS Administrator;
+DROP TABLE IF EXISTS Lecturer;
+DROP TABLE IF EXISTS Student;
+DROP TABLE IF EXISTS SystemUser;
+
+CREATE TABLE SystemUser(
+    userID INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) NOT NULL,
+    password VARCHAR(60) NOT NULL,
+    email VARCHAR(60) UNIQUE NOT NULL
+);
+
+CREATE TABLE Student(
+    matricNo VARCHAR(20) PRIMARY KEY,
+    userID INT,
+    FOREIGN KEY(userID) REFERENCES SystemUser(userID)
+);
+
+CREATE TABLE Lecturer(
+    lecturerID VARCHAR(20) PRIMARY KEY,
+    userID INT,
+    FOREIGN KEY(userID) REFERENCES SystemUser(userID)
+);
+
+CREATE TABLE Administrator(
+    adminID VARCHAR(20) PRIMARY KEY,
+    userID INT,
+    FOREIGN KEY(userID) REFERENCES SystemUser(userID)
+);
+
+CREATE TABLE Course(
+    courseCode VARCHAR(20) PRIMARY KEY,
+    courseName VARCHAR(60) NOT NULL,
+    lecturerID VARCHAR(20),
+    FOREIGN KEY(lecturerID) REFERENCES Lecturer(lecturerID)
+);
+
+CREATE TABLE CourseRegistration(
+    matricNo VARCHAR(20),
+    courseCode VARCHAR(20),
+    PRIMARY KEY(matricNo, courseCode),
+    FOREIGN KEY(matricNo) REFERENCES Student(matricNo),
+    FOREIGN KEY(courseCode) REFERENCES Course(courseCode)
+);
+
+CREATE TABLE ClassSession(
+    sessionID VARCHAR(20) PRIMARY KEY,
+    courseCode VARCHAR(20),
+    sessionDateTime DATETIME NOT NULL,
+    lecturerID VARCHAR(20),
+    FOREIGN KEY(courseCode) REFERENCES Course(courseCode),
+    FOREIGN KEY(lecturerID) REFERENCES Lecturer(lecturerID)
+);
+
+CREATE TABLE QRCode(
+    qrID VARCHAR(20) PRIMARY KEY,
+    sessionID VARCHAR(20),
+    createdDateTime DATETIME DEFAULT NOW(),
+    expiryDateTime DATETIME,
+    lecturerID VARCHAR(20),
+    FOREIGN KEY(sessionID) REFERENCES ClassSession(sessionID),
+    FOREIGN KEY(lecturerID) REFERENCES Lecturer(lecturerID)
+);
+
+CREATE TABLE AttendanceRecord(
+    attendanceID INT AUTO_INCREMENT PRIMARY KEY,
+    matricNo VARCHAR(20),
+    sessionID VARCHAR(20),
+    courseCode VARCHAR(20),
+    scanTime DATETIME,
+    status VARCHAR(15),
+    FOREIGN KEY(matricNo) REFERENCES Student(matricNo),
+    FOREIGN KEY(sessionID) REFERENCES ClassSession(sessionID),
+    FOREIGN KEY(courseCode) REFERENCES Course(courseCode)
+);
+
+CREATE TABLE StudentQRscan(
+    scanID VARCHAR(20) PRIMARY KEY,
+    qrID VARCHAR(20),
+    matricNo VARCHAR(20),
+    scanTime DATETIME,
+    FOREIGN KEY(qrID) REFERENCES QRCode(qrID),
+    FOREIGN KEY(matricNo) REFERENCES Student(matricNo)
+);
+
+INSERT INTO SystemUser(name,password,email)
+VALUES
+('admin','1234','admin@qr.com'),
+('Dr Sa''adah','lec123','sadah@upm.edu.my'),
+('Wang Tao','stu123','wangtao@student.upm.edu.my'),
+('Aisha Bah','1234','aisha@student.upm.edu.my'),
+('Norhaiqal Md Zin','1234','haiqal@student.upm.edu.my'),
+('Yan Ning','1234','yanning@student.upm.edu.my');
+
+INSERT INTO Administrator(adminID,userID)
+VALUES
+('admin',1);
+
+INSERT INTO Lecturer(lecturerID,userID)
+VALUES
+('L001',2);
+
+INSERT INTO Student(matricNo,userID)
+VALUES
+('S001',3);
+
+INSERT INTO Course(courseCode,courseName)
+VALUES
+('SSW3302','Software Architecture and Design');
+
+INSERT INTO CourseRegistration(matricNo,courseCode)
+VALUES
+('S001','SSW3302');
+
+INSERT INTO ClassSession(sessionID,courseCode,lecturerID)
+VALUES
+('SESS001','SSW3302','L001');
+
+INSERT INTO QRCode(qrID,sessionID,expiryDateTime)
+VALUES
+('QR001','SESS001','2026-06-27 18:00:00');
+
+INSERT INTO AttendanceRecord
+(matricNo,sessionID,courseCode,scanTime,status)
+VALUES
+(
+'S001',
+'SESS001',
+'SSW3302',
+'2026-06-27 10:30:00',
+'Present'
+);
+
+INSERT INTO StudentQRscan(scanID,qrID,matricNo,scanTime)
+VALUES
+('SC001','QR001','S001','2026-06-27 10:29:50');
+
+SET FOREIGN_KEY_CHECKS= 1;
