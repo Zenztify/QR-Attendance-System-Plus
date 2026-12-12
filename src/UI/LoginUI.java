@@ -2,15 +2,12 @@ package UI;
 
 import Controller.LoginController;
 import Model.Administrator;
-import UI.AdminDashboardUI;
 import Model.Lecturer;
+import Model.Session;
 import Model.Student;
 import Model.SystemUser;
 
 import javax.swing.*;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
-import Model.Session;
 
 public class LoginUI extends JFrame {
 
@@ -22,9 +19,10 @@ public class LoginUI extends JFrame {
     public LoginUI() {
 
         controller = new LoginController();
+        Session.clear();
 
         setTitle("QR Attendance System - Login");
-        setSize(350, 200);
+        setSize(380, 210);
         setLayout(null);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
@@ -34,7 +32,7 @@ public class LoginUI extends JFrame {
         add(lblUsername);
 
         txtUsername = new JTextField();
-        txtUsername.setBounds(130, 30, 150, 25);
+        txtUsername.setBounds(130, 30, 190, 25);
         add(txtUsername);
 
         JLabel lblPassword = new JLabel("Password:");
@@ -42,54 +40,48 @@ public class LoginUI extends JFrame {
         add(lblPassword);
 
         txtPassword = new JPasswordField();
-        txtPassword.setBounds(130, 70, 150, 25);
+        txtPassword.setBounds(130, 70, 190, 25);
         add(txtPassword);
 
         btnLogin = new JButton("Login");
-        btnLogin.setBounds(130, 110, 100, 30);
+        btnLogin.setBounds(130, 115, 110, 30);
         add(btnLogin);
 
-        btnLogin.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
+        getRootPane().setDefaultButton(btnLogin);
 
-                String username = txtUsername.getText();
-                String password = new String(txtPassword.getPassword());
+        btnLogin.addActionListener(e -> {
+            String username = txtUsername.getText().trim();
+            String password = new String(txtPassword.getPassword());
 
-                SystemUser user = controller.login(username, password);
+            SystemUser user = controller.login(username, password);
 
-                if (user != null) {
+            if (user != null) {
+                JOptionPane.showMessageDialog(this, "Login Successful!");
+                dispose();
 
-                    JOptionPane.showMessageDialog(null,
-                            "Login Successful!");
-
-                    dispose();
-
-                    if (user instanceof Lecturer) {
-
-                        new LecturerDashboardUI(user.getName());
-
-                    }
-                    else if (user instanceof Student) {
-
-                        Session.currentUserName = user.getName();
-
-                        Session.currentMatricNo =
-                                ((Student) user).getMatricNo();
-
-                        new StudentDashboardUI(user.getName());
-
-                    }
-                    else if (user instanceof Administrator) {
-
-                        new AdminDashboardUI();
-
-                    }
-                } else {
-
-                    JOptionPane.showMessageDialog(null,
-                            "Invalid Username or Password!");
+                if (user instanceof Lecturer lecturer) {
+                    Session.currentUserName = lecturer.getName();
+                    Session.currentLecturerID = lecturer.getLecturerID();
+                    Session.currentRole = "Lecturer";
+                    new LecturerDashboardUI(lecturer.getName());
+                } else if (user instanceof Student student) {
+                    Session.currentUserName = student.getName();
+                    Session.currentMatricNo = student.getMatricNo();
+                    Session.currentRole = "Student";
+                    new StudentDashboardUI(student.getName());
+                } else if (user instanceof Administrator admin) {
+                    Session.currentUserName = admin.getName();
+                    Session.currentAdminID = admin.getAdminID();
+                    Session.currentRole = "Administrator";
+                    new AdminDashboardUI();
                 }
+            } else {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Invalid Username or Password!",
+                        "Login Failed",
+                        JOptionPane.ERROR_MESSAGE
+                );
             }
         });
 
@@ -97,6 +89,6 @@ public class LoginUI extends JFrame {
     }
 
     public static void main(String[] args) {
-        new LoginUI();
+        SwingUtilities.invokeLater(LoginUI::new);
     }
 }

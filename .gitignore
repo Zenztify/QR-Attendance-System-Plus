@@ -1,7 +1,17 @@
-### IntelliJ IDEA ###
+### Maven / Build Outputs ###
+target/
 out/
-!**/src/main/**/out/
-!**/src/test/**/out/
+bin/
+*.class
+*.jar
+*.war
+*.zip
+
+### IntelliJ IDEA ###
+.idea/
+*.iml
+*.iws
+*.ipr
 .kotlin
 
 ### Eclipse ###
@@ -9,12 +19,9 @@ out/
 .classpath
 .factorypath
 .project
-.settings
+.settings/
 .springBeans
 .sts4-cache
-bin/
-!**/src/main/**/bin/
-!**/src/test/**/bin/
 
 ### NetBeans ###
 /nbproject/private/
@@ -24,7 +31,10 @@ bin/
 /.nb-gradle/
 
 ### VS Code ###
-.vscode/
+.vscode/*
+!.vscode/extensions.json
 
-### Mac OS ###
+### OS / Environment ###
 .DS_Store
+Thumbs.db
+.env

@@ -85,7 +85,7 @@ public class StudentDashboardUI extends JFrame {
                 new MyAttendanceRecordsUI());
 
         btnReports.addActionListener(e ->
-                new ViewAttendanceReportsUI());
+                new ViewAttendanceReportsUI(Model.Session.currentMatricNo));
 
         btnLogout.addActionListener(e -> {
             dispose();
