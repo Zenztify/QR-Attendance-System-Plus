@@ -1,70 +1,51 @@
-# QR Attendance System (SSE/SWE4201 — Group 1)
+# QR Attendance System (SSW/SWE4201 — Group 1) | Sprint 3 (Latest / Main)
 
-Java Swing + MySQL desktop application for managing class attendance via QR codes, developed using **Agile Scrum** (tracked on Taiga).
-
----
-
-## Prerequisites (Windows 11 + VS Code + XAMPP)
-
-1. **Java JDK 17 or 21** (e.g., [Eclipse Temurin](https://adoptium.net/))
-   - Verify in PowerShell / Terminal: `java -version`
-2. **XAMPP** (for local MySQL / MariaDB + phpMyAdmin)
-3. **Visual Studio Code** with the **Extension Pack for Java** (`vscjava.vscode-java-pack`)
-   - When you open this folder in VS Code, click **Install** when prompted for recommended extensions (this automatically handles Maven and downloads all required JARs).
-   - *(Teammates using **IntelliJ IDEA** can simply open the folder and load `pom.xml` as a Maven project — no manual JAR setup needed.)*
+Java Swing + MySQL desktop application with built-in phone-scannable QR check-in (`QRWebServer`) and **Anti-Proxy Security Upgrades**, developed using **Agile Scrum** (tracked on Taiga).
 
 ---
 
-## Step-by-Step Setup & Run
+## Functions Developed & Tested Across All 3 Sprints
 
-### 1. Start MySQL and import the database (XAMPP)
-1. Open **XAMPP Control Panel** and click **Start** next to **Apache** and **MySQL**.
-2. Open your browser and go to `http://localhost/phpmyadmin`.
-3. Click the **Import** tab at the top.
-4. Click **Choose File** and select:
-   ```
-   src/Database/qr_attendance.sql
-   ```
-5. Scroll down and click **Import** (or **Go**).
-   - This automatically creates the `qr_attendance` database, all 10 tables, and sample seed data.
-
-> **Database Credentials:** By default, [DatabaseConnection.java](src/Database/DatabaseConnection.java) connects to `jdbc:mysql://127.0.0.1:3306/qr_attendance` with user `root` and an empty password `""` (XAMPP's default). If your MySQL has a password, set environment variables `DB_URL`, `DB_USER`, and `DB_PASSWORD`, or update the defaults in `DatabaseConnection.java`.
-
-### 2. Open and run in VS Code
-1. Open the `QR-Attendance-System-SDM` folder in **VS Code**.
-2. Wait ~15–30 seconds for the Java extension to import `pom.xml` and download dependencies (`mysql-connector-j`, `zxing core`, `zxing javase`).
-3. **Test the database connection:**
-   - Open `src/Database/TestDB.java` and click **Run** above `public static void main`.
-   - You should see `CONNECTED` in the terminal.
-4. **Launch the application:**
-   - Open `src/UI/LoginUI.java` and click **Run** above `public static void main` (or the top-right `▷` button).
-   - *(Alternatively, if you have Maven installed on PATH, run `mvn compile exec:java` in the terminal.)*
-5. **Scanning QR Codes with Your Smartphone Camera:**
-   - Connect your **laptop and smartphone to the same Wi-Fi network or mobile hotspot**.
-   - Log in as `lecturer` (`1234`) → open **Generate QR Code** → confirm the detected Wi-Fi/Hotspot IP → click **Start Rotating QR** (Sprint 2) or **Generate QR** (Sprint 1).
-   - If Windows Defender Firewall prompts on first run, check **Private & Public networks → Allow access** for Java (`port 8080`).
-   - Point your phone camera at the QR code on screen → open the link → log in with a student account (e.g., `ameer` / `1234`) → tap **Mark Attendance**!
-
----
-
-## Test Login Accounts
-
-| Role | Username | Password | Matric No / ID |
+### Sprint 3 — Anti-Proxy & Security Upgrades (Current Increment)
+| Story ID | Function / Module | Status | Key Capabilities Developed & Tested |
 |---|---|---|---|
-| Administrator | `admin` | `1234` | `admin` |
-| Lecturer | `lecturer` | `1234` | `L001` (Dr. Norhayati) |
-| Student | `zen` | `1234` | `218678` (Zenitho Ramadhan) |
-| Student | `hongpu` | `1234` | `218445` (Li Hongpu) |
-| Student | `aisha` | `1234` | `231811` (Aisha Bah) |
-| Student | `ameer` | `1234` | `231224` (Ameer Ashraf) |
-| Student | `fansen` | `1234` | `213843` (Yue Fansen) |
+| `US-S3-01` | **Dynamic Rotating QR Codes (10–15s Auto-Refresh)** (`GenerateQRController`, `GenerateQRUI`, `QRWebServer`, `QRCode`) | Developed & Tested | Automatically rotates session QR token (`TKN-XXXXXXXX`) every `10 / 12 / 15` seconds with live countdown & **Stop Session** button; immediately marks previous tokens `isActive = FALSE` in MySQL and blocks WhatsApp screenshot / stale tokens (`REJECTED_EXPIRED_TOKEN`) on both phone & desktop |
+| `US-S3-02` | **Geolocation (Haversine GPS) & Campus IP Fencing** (`LocationValidator`, `MarkAttendanceController`, `MarkAttendanceUI`, `GenerateQRUI`, `QRWebServer`) | Developed & Tested | Configurable per-session lecture hall coordinates (`2.999900, 101.707700`, `150m` radius) & campus IP prefixes; validates real phone/device IP subnet and Haversine GPS distance; blocks off-campus attempts (`REJECTED_LOCATION`) and logs all accepted/rejected scans in `StudentQRscan` |
+
+### Sprint 2 — Missing SRS & Architecture Features (Completed)
+- `US-S2-01`: Real smartphone-camera scannable QR check-in via embedded Java `QRWebServer` (`HttpServer`, port `8080`)
+- `US-S2-02`: Course enrollment verification against `CourseRegistration` (`REQ-4.1-4`) & `"No attendance records available"` empty-state handling (`REQ-4.3-5`)
+
+### Sprint 1 — Original Desktop Baseline Verification & Fixes (Completed)
+- `US-S1-00`: Role-based MySQL Login (`LoginController`) & Maven/XAMPP setup
+- `US-S1-01` & `US-S1-02`: Time-bound QR Generation, Desktop Mark Attendance, Expiry & Duplicate Check-In Prevention
+- `US-S1-03`, `US-S1-04`, `US-S1-04b`: Live Course/Session Record Filtering, Lecturer Course Report, Student Personal Report
+- `US-S1-05`: 3-Tab Admin CRUD (Students, Lecturers, Attendance Records)
 
 ---
 
-## Project Structure
+## Setup & Anti-Proxy Demo Guide (Windows 11 + VS Code + XAMPP)
 
-- `pom.xml` — Maven project & dependency configuration
-- `src/Database/` — Database connection, test utilities, and `qr_attendance.sql` schema/seed script
-- `src/Model/` — Domain models (`SystemUser`, `Student`, `Lecturer`, `Administrator`, `Course`, `ClassSession`, `QRCode`, `AttendanceRecord`, `Session`)
-- `src/Controller/` — Application controllers (`LoginController`, `GenerateQRController`, `MarkAttendanceController`, `ViewAttendanceRecordsController`, `ViewAttendanceReportsController`, `ManageAttendanceRecordsandUsersController`)
-- `src/UI/` — Swing desktop screens (`LoginUI`, dashboards, QR generation, attendance marking, records, reports, admin management)
+1. Start **Apache** and **MySQL** in XAMPP → open `http://localhost/phpmyadmin` → **Import** → select `src/Database/qr_attendance.sql` → **Import**.
+2. Open `src/UI/LoginUI.java` in VS Code → click **`▷` (Run)**.
+3. **Test Sprint 3 Anti-Proxy Features:**
+   - Log in as `lecturer` / `1234` → **Generate QR Code** → pick `SESS002` → click **Start Rotating QR** (`15s`).
+   - Connect your phone to the same Wi-Fi/hotspot (allow Java in Windows Firewall) and scan the live QR code — or test directly in `MarkAttendanceUI`:
+     - **Valid Check-In:** Active token + Inside FSKTM Lecture Hall + Campus IP → **Verified & Recorded**.
+     - **Screenshot Proxy Block:** Wait 15s for rotation and submit the previous invalidated token → **Blocked (`REJECTED_EXPIRED_TOKEN`)**.
+     - **Off-Campus GPS / IP Block:** Choose Off-Campus Hostel (`~2.7 km`) or External Public IP → **Blocked (`REJECTED_LOCATION`)**.
+     - **Unenrolled Student Block:** Start QR on `SESS003` (`SSW3302`) and test `ameer` (`231224`) → **Blocked (`REJECTED_NOT_ENROLLED`)**.
+
+---
+
+## Test Login Accounts (All Passwords: `1234`)
+
+| Role | Username | Password | Matric No / ID | Full Name |
+|---|---|---|---|---|
+| Administrator | `admin` | `1234` | `admin` | Administrator |
+| Lecturer | `lecturer` | `1234` | `L001` | Dr. Norhayati |
+| Student | `zen` | `1234` | `218678` | Zenitho Ramadhan |
+| Student | `hongpu` | `1234` | `218445` | Li Hongpu |
+| Student | `aisha` | `1234` | `231811` | Aisha Bah |
+| Student | `ameer` | `1234` | `231224` | Ameer Ashraf |
+| Student | `fansen` | `1234` | `213843` | Yue Fansen |
