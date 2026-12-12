@@ -1,65 +1,44 @@
-# QR Attendance System (SSE/SWE4201 — Group 1)
+# QR Attendance System (SSW/SWE4201 — Group 1) | Sprint 1
 
 Java Swing + MySQL desktop application for managing class attendance via QR codes, developed using **Agile Scrum** (tracked on Taiga).
 
 ---
 
-## Prerequisites (Windows 11 + VS Code + XAMPP)
+## Sprint 1 — Functions Developed, Fixed & Tested (Original Desktop Baseline)
 
-1. **Java JDK 17 or 21** (e.g., [Eclipse Temurin](https://adoptium.net/))
-   - Verify in PowerShell / Terminal: `java -version`
-2. **XAMPP** (for local MySQL / MariaDB + phpMyAdmin)
-3. **Visual Studio Code** with the **Extension Pack for Java** (`vscjava.vscode-java-pack`)
-   - When you open this folder in VS Code, click **Install** when prompted for recommended extensions (this automatically handles Maven and downloads all required JARs).
-   - *(Teammates using **IntelliJ IDEA** can simply open the folder and load `pom.xml` as a Maven project — no manual JAR setup needed.)*
+In **Sprint 1**, Group 1 converted all 5 legacy SSW3302 Use Cases into User Stories, standardized the Maven + XAMPP environment, updated accounts to our 5 Group 1 members & Dr. Norhayati, and verified all baseline desktop functions until zero errors remained:
 
----
-
-## Step-by-Step Setup & Run
-
-### 1. Start MySQL and import the database (XAMPP)
-1. Open **XAMPP Control Panel** and click **Start** next to **Apache** and **MySQL**.
-2. Open your browser and go to `http://localhost/phpmyadmin`.
-3. Click the **Import** tab at the top.
-4. Click **Choose File** and select:
-   ```
-   src/Database/qr_attendance.sql
-   ```
-5. Scroll down and click **Import** (or **Go**).
-   - This automatically creates the `qr_attendance` database, all 10 tables, and sample seed data.
-
-> **Database Credentials:** By default, [DatabaseConnection.java](src/Database/DatabaseConnection.java) connects to `jdbc:mysql://127.0.0.1:3306/qr_attendance` with user `root` and an empty password `""` (XAMPP's default). If your MySQL has a password, set environment variables `DB_URL`, `DB_USER`, and `DB_PASSWORD`, or update the defaults in `DatabaseConnection.java`.
-
-### 2. Open and run in VS Code
-1. Open the `QR-Attendance-System-SDM` folder in **VS Code**.
-2. Wait ~15–30 seconds for the Java extension to import `pom.xml` and download dependencies (`mysql-connector-j`, `zxing core`, `zxing javase`).
-3. **Test the database connection:**
-   - Open `src/Database/TestDB.java` and click **Run** above `public static void main`.
-   - You should see `CONNECTED` in the terminal.
-4. **Launch the application:**
-   - Open `src/UI/LoginUI.java` and click **Run** above `public static void main`.
-   - *(Alternatively, if you have Maven installed on PATH, run `mvn compile exec:java` in the terminal.)*
-
----
-
-## Test Login Accounts
-
-| Role | Username | Password | Matric No / ID |
+| Story ID | Function / Module | Status | Key Capabilities Tested (Positive & Negative) |
 |---|---|---|---|
-| Administrator | `admin` | `1234` | `admin` |
-| Lecturer | `lecturer` | `1234` | `L001` (Dr. Norhayati) |
-| Student | `zen` | `1234` | `218678` (Zenitho Ramadhan) |
-| Student | `hongpu` | `1234` | `218445` (Li Hongpu) |
-| Student | `aisha` | `1234` | `231811` (Aisha Bah) |
-| Student | `ameer` | `1234` | `231224` (Ameer Ashraf) |
-| Student | `fansen` | `1234` | `213843` (Yue Fansen) |
+| `US-S1-00` | **Role-Based MySQL Login & Environment Setup** (`LoginController`, `LoginUI`, `pom.xml`, `qr_attendance.sql`) | Developed & Tested | Authenticates against MySQL `SystemUser` + role tables; routes Admin, Lecturer (`Dr. Norhayati`), and Students; rejects invalid credentials |
+| `US-S1-01` | **Student Mark Attendance (Desktop Baseline)** (`MarkAttendanceController`, `MarkAttendanceUI`) | Fixed & Tested | Pre-fills logged-in student matric number; records `Present` in `AttendanceRecord` & `StudentQRscan`; validates active QR expiry; blocks duplicate check-ins & unknown matric numbers |
+| `US-S1-02` | **Lecturer Generate Time-Bound QR Code** (`GenerateQRController`, `GenerateQRUI`) | Fixed & Tested | Loads `ClassSession` list from MySQL; rejects invalid expiry (`<= 0` min); generates unique ZXing QR image and persists `QRCode` with expiry timestamp |
+| `US-S1-03` | **Lecturer View & Filter Attendance Records** (`ViewAttendanceRecordsController`, `ViewAttendanceRecordsUI`) | Fixed & Tested | Displays all attendance records and filters live by Course (`SSW/SWE4201`, `SSW3302`) and Session ID (`SESS001`–`SESS003`) |
+| `US-S1-04` | **Lecturer Course Attendance Report** (`ViewAttendanceReportsController`, `ViewAttendanceReportsUI`) | Fixed & Tested | Computes live KPI cards (`Total`, `Present`, `Absent`, `Attendance Rate %`) and per-student absence breakdown sorted by absences |
+| `US-S1-04b` | **Student Personal Attendance Report** (`MyAttendanceRecordsUI`, `ViewAttendanceReportsUI`) | Fixed & Tested | Restricts students to viewing only their own attendance records and per-course attendance rates (`REQ-4.4-8`) |
+| `US-S1-05` | **Administrator Manage Users & Attendance Records** (`ManageAttendanceRecordsandUsersController`, `ManageAttendanceRecordsandUsersUI`) | Developed & Tested | Full 3-tab MySQL CRUD: add/delete Students & Lecturers (usable for login immediately), update attendance status (`Present`/`Absent`/`Late`), delete erroneous records |
+
+> **Sprint 1 QA Finding Logged for Sprint 2:** Real smartphone-camera QR scanning was not yet implemented in the legacy SSW3302 prototype and is scheduled for **Sprint 2** (`US-S2-01`).
 
 ---
 
-## Project Structure
+## Prerequisites & Setup (Windows 11 + VS Code + XAMPP)
 
-- `pom.xml` — Maven project & dependency configuration
-- `src/Database/` — Database connection, test utilities, and `qr_attendance.sql` schema/seed script
-- `src/Model/` — Domain models (`SystemUser`, `Student`, `Lecturer`, `Administrator`, `Course`, `ClassSession`, `QRCode`, `AttendanceRecord`, `Session`)
-- `src/Controller/` — Application controllers (`LoginController`, `GenerateQRController`, `MarkAttendanceController`, `ViewAttendanceRecordsController`, `ViewAttendanceReportsController`, `ManageAttendanceRecordsandUsersController`)
-- `src/UI/` — Swing desktop screens (`LoginUI`, dashboards, QR generation, attendance marking, records, reports, admin management)
+1. Install **Java JDK 17 or 21**, **XAMPP**, and **VS Code** with Microsoft **Extension Pack for Java** (`vscjava.vscode-java-pack`).
+2. Start **Apache** and **MySQL** in XAMPP → open `http://localhost/phpmyadmin` → **Import** → select `src/Database/qr_attendance.sql` → **Import**.
+3. Open this folder in VS Code → open `src/Database/TestDB.java` → click **`▷` (Run)** to verify `CONNECTED`.
+4. Open `src/UI/LoginUI.java` → click **`▷` (Run)** to launch the app.
+
+---
+
+## Test Login Accounts (All Passwords: `1234`)
+
+| Role | Username | Password | Matric No / ID | Full Name |
+|---|---|---|---|---|
+| Administrator | `admin` | `1234` | `admin` | Administrator |
+| Lecturer | `lecturer` | `1234` | `L001` | Dr. Norhayati |
+| Student | `zen` | `1234` | `218678` | Zenitho Ramadhan |
+| Student | `hongpu` | `1234` | `218445` | Li Hongpu |
+| Student | `aisha` | `1234` | `231811` | Aisha Bah |
+| Student | `ameer` | `1234` | `231224` | Ameer Ashraf |
+| Student | `fansen` | `1234` | `213843` | Yue Fansen |
