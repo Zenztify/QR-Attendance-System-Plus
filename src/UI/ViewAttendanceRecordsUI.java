@@ -122,6 +122,8 @@ public class ViewAttendanceRecordsUI extends JFrame {
             });
         }
 
-        lblCount.setText("Showing " + records.size() + " record(s)");
+        lblCount.setText(records.isEmpty()
+                ? "No attendance records available"
+                : "Showing " + records.size() + " record(s)");
     }
 }
