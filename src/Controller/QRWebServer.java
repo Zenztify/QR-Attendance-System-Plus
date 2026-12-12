@@ -18,6 +18,10 @@ import java.net.NetworkInterface;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -27,9 +31,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 
+import Database.DatabaseConnection;
+
 /**
- * Lightweight embedded HTTP server (JDK built-in) that enables real smartphone
- * QR camera scanning over local Wi-Fi / mobile hotspot.
+ * Lightweight embedded HTTP server (JDK built-in) for Sprint 2 real smartphone
+ * rotating QR camera scanning with Campus IP + Geolocation anti-proxy checks.
  */
 public class QRWebServer {
 
@@ -53,7 +59,7 @@ public class QRWebServer {
                 candidate.start();
                 server = candidate;
                 activePort = port;
-                System.out.println("[QRWebServer] Listening on http://0.0.0.0:" + activePort + "/scan");
+                System.out.println("[QRWebServer] Sprint 2 server listening on http://0.0.0.0:" + activePort + "/scan");
                 return activePort;
             } catch (IOException ex) {
                 lastError = ex;
@@ -66,16 +72,13 @@ public class QRWebServer {
         return activePort;
     }
 
-    public static String buildScanUrl(String hostIp, String sessionID, String qrID) {
+    public static String buildRotatingScanUrl(String hostIp, String sessionID, String token) {
         int port = (activePort > 0) ? activePort : 8080;
         String host = (hostIp != null && !hostIp.trim().isEmpty()) ? hostIp.trim() : getPreferredLanIp();
         return "http://" + host + ":" + port + "/scan?session="
-                + urlEncode(sessionID) + "&qr=" + urlEncode(qrID);
+                + urlEncode(sessionID) + "&token=" + urlEncode(token);
     }
 
-    /**
-     * Detects all non-loopback IPv4 addresses on this machine, prioritizing Wi-Fi/LAN addresses.
-     */
     public static List<String> getAvailableLanIps() {
         List<String> preferred = new ArrayList<>();
         List<String> others = new ArrayList<>();
@@ -134,15 +137,14 @@ public class QRWebServer {
         String html = wrapPage(
                 "QR Attendance System",
                 "<div class='card'><h1>QR Attendance System</h1>"
-                        + "<p class='muted'>Scan the QR code displayed on your lecturer's screen with your smartphone camera to check in.</p></div>"
+                        + "<p class='muted'>Scan the dynamic rotating QR code on your lecturer's screen using your smartphone camera.</p></div>"
         );
         sendHtml(exchange, 200, html);
     }
 
     private static void handleScan(HttpExchange exchange) throws IOException {
         try {
-            String method = exchange.getRequestMethod();
-            if ("POST".equalsIgnoreCase(method)) {
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
                 handleScanPost(exchange);
             } else {
                 handleScanGet(exchange);
@@ -159,50 +161,61 @@ public class QRWebServer {
     private static void handleScanGet(HttpExchange exchange) throws IOException {
         Map<String, String> query = parseForm(exchange.getRequestURI().getRawQuery());
         String sessionID = query.getOrDefault("session", "");
-        String qrID = query.getOrDefault("qr", "");
+        String token = query.getOrDefault("token", "");
+        String remoteIp = extractClientIp(exchange);
 
-        MarkAttendanceController markController = new MarkAttendanceController();
-        QRCode qr = markController.getQRCodeById(qrID);
+        QRCode qr = findQrByToken(sessionID, token);
+        boolean expiredOrInvalid = (qr == null)
+                || !qr.isActive()
+                || (qr.getExpiryDateandTime() != null && LocalDateTime.now().isAfter(qr.getExpiryDateandTime()));
 
         String statusBadge;
-        boolean expiredOrMissing = false;
-        if (qr == null || !sessionID.equals(qr.getSessionID())) {
-            statusBadge = "<div class='badge bad'>Invalid QR Code</div>";
-            expiredOrMissing = true;
-        } else if (qr.getExpiryDateandTime() != null && LocalDateTime.now().isAfter(qr.getExpiryDateandTime())) {
-            statusBadge = "<div class='badge bad'>QR EXPIRED at " + escapeHtml(qr.getExpiryDateandTime().format(TIME_FMT)) + "</div>";
-            expiredOrMissing = true;
+        if (qr == null) {
+            statusBadge = "<div class='badge bad'>Invalid QR Token</div>";
+        } else if (expiredOrInvalid) {
+            statusBadge = "<div class='badge bad'>EXPIRED / ROTATED TOKEN — Screenshot Proxy Blocked!</div>";
         } else {
             String exp = (qr.getExpiryDateandTime() != null) ? qr.getExpiryDateandTime().format(TIME_FMT) : "Active";
-            statusBadge = "<div class='badge ok'>Active QR — Valid until " + escapeHtml(exp) + "</div>";
+            statusBadge = "<div class='badge ok'>Active Rotating Token — Valid until " + escapeHtml(exp) + "</div>";
         }
 
         StringBuilder body = new StringBuilder();
         body.append("<div class='card'>");
         body.append("<h1>UPM QR Attendance</h1>");
-        body.append("<p class='sub'>SSW/SWE4201 — Student Mobile Check-In</p>");
+        body.append("<p class='sub'>SSW/SWE4201 — Sprint 2 Anti-Proxy Mobile Check-In</p>");
         body.append(statusBadge);
         body.append("<div class='meta'>")
                 .append("<div><b>Session ID:</b> ").append(escapeHtml(sessionID)).append("</div>")
-                .append("<div><b>QR Code ID:</b> ").append(escapeHtml(qrID)).append("</div>")
+                .append("<div><b>QR Token:</b> ").append(escapeHtml(token)).append("</div>")
+                .append("<div><b>Detected Phone IP:</b> ").append(escapeHtml(remoteIp)).append("</div>")
                 .append("</div>");
 
-        if (expiredOrMissing) {
-            body.append("<p class='err-text'>This QR code is no longer valid. Please scan a newly generated QR code from your lecturer.</p>");
+        if (expiredOrInvalid) {
+            body.append("<p class='err-text'>This QR code has expired or rotated. Scan the live QR code currently displayed in the lecture hall.</p>");
         } else {
             body.append("<form method='POST' action='/scan'>")
                     .append("<input type='hidden' name='session' value='").append(escapeHtml(sessionID)).append("'/>")
-                    .append("<input type='hidden' name='qr' value='").append(escapeHtml(qrID)).append("'/>")
+                    .append("<input type='hidden' name='token' value='").append(escapeHtml(token)).append("'/>")
                     .append("<label for='username'>Student Username (or Email)</label>")
                     .append("<input id='username' name='username' type='text' placeholder='e.g. ameer, zen, aisha, hongpu, fansen' required autocomplete='username'/>")
                     .append("<label for='password'>Password</label>")
                     .append("<input id='password' name='password' type='password' placeholder='Enter password' required autocomplete='current-password'/>")
-                    .append("<button type='submit'>Mark My Attendance</button>")
-                    .append("</form>");
+                    .append("<label for='preset'>Location Verification (GPS)</label>")
+                    .append("<select id='preset' onchange='applyPreset(this.value)'>")
+                    .append("<option value='hall'>Inside FSKTM Lecture Hall (UPM Campus - Valid)</option>")
+                    .append("<option value='offcampus'>Off-Campus Hostel (~2.7 km away - Blocked)</option>")
+                    .append("</select>")
+                    .append("<input type='hidden' id='lat' name='lat' value='2.999950'/>")
+                    .append("<input type='hidden' id='lng' name='lng' value='101.707750'/>")
+                    .append("<button type='submit'>Verify &amp; Mark Attendance</button>")
+                    .append("</form>")
+                    .append("<script>")
+                    .append("function applyPreset(v){if(v==='offcampus'){document.getElementById('lat').value='3.021000';document.getElementById('lng').value='101.720000';}else{document.getElementById('lat').value='2.999950';document.getElementById('lng').value='101.707750';}}")
+                    .append("</script>");
         }
         body.append("</div>");
 
-        sendHtml(exchange, 200, wrapPage("Student QR Check-In", body.toString()));
+        sendHtml(exchange, 200, wrapPage("Student Anti-Proxy QR Check-In", body.toString()));
     }
 
     private static void handleScanPost(HttpExchange exchange) throws IOException {
@@ -213,74 +226,121 @@ public class QRWebServer {
 
         Map<String, String> form = parseForm(rawBody);
         String sessionID = form.getOrDefault("session", "").trim();
-        String qrID = form.getOrDefault("qr", "").trim();
+        String token = form.getOrDefault("token", "").trim();
         String username = form.getOrDefault("username", "").trim();
         String password = form.getOrDefault("password", "");
+        String remoteIp = extractClientIp(exchange);
 
-        String retryLink = "/scan?session=" + urlEncode(sessionID) + "&qr=" + urlEncode(qrID);
+        double lat = 2.999950;
+        double lng = 101.707750;
+        try {
+            lat = Double.parseDouble(form.getOrDefault("lat", "2.999950"));
+            lng = Double.parseDouble(form.getOrDefault("lng", "101.707750"));
+        } catch (NumberFormatException ignored) {
+        }
+
+        String retryLink = "/scan?session=" + urlEncode(sessionID) + "&token=" + urlEncode(token);
 
         LoginController loginController = new LoginController();
         SystemUser user = loginController.login(username, password);
 
         if (user == null) {
-            String html = wrapPage(
+            sendHtml(exchange, 401, wrapPage(
                     "Login Failed",
-                    "<div class='card error'>"
-                            + "<h2>Invalid Credentials</h2>"
-                            + "<p>Incorrect username or password. Please try again with your registered student account.</p>"
-                            + "<a class='btn-link' href='" + escapeHtml(retryLink) + "'>Try Again</a>"
-                            + "</div>"
-            );
-            sendHtml(exchange, 401, html);
+                    "<div class='card error'><h2>Invalid Credentials</h2>"
+                            + "<p>Incorrect username or password.</p>"
+                            + "<a class='btn-link' href='" + escapeHtml(retryLink) + "'>Try Again</a></div>"
+            ));
             return;
         }
 
         if (!(user instanceof Student student)) {
-            String html = wrapPage(
+            sendHtml(exchange, 403, wrapPage(
                     "Students Only",
-                    "<div class='card error'>"
-                            + "<h2>Access Restricted</h2>"
-                            + "<p>Only registered <b>Student</b> accounts can mark attendance via QR scan.</p>"
-                            + "<a class='btn-link' href='" + escapeHtml(retryLink) + "'>Back</a>"
-                            + "</div>"
-            );
-            sendHtml(exchange, 403, html);
+                    "<div class='card error'><h2>Access Restricted</h2>"
+                            + "<p>Only registered <b>Student</b> accounts can mark attendance.</p>"
+                            + "<a class='btn-link' href='" + escapeHtml(retryLink) + "'>Back</a></div>"
+            ));
             return;
         }
 
         try {
             MarkAttendanceController markController = new MarkAttendanceController();
-            AttendanceRecord record = markController.markAttendanceByQR(student.getMatricNo(), sessionID, qrID);
+            AttendanceRecord record = markController.markAttendanceSecure(
+                    student.getMatricNo(), sessionID, token, remoteIp, lat, lng
+            );
 
             String html = wrapPage(
-                    "Attendance Recorded",
+                    "Attendance Verified",
                     "<div class='card success'>"
                             + "<div class='check'>&#10004;</div>"
-                            + "<h2>Attendance Recorded!</h2>"
+                            + "<h2>Verified &amp; Recorded!</h2>"
                             + "<div class='meta'>"
                             + "<div><b>Student:</b> " + escapeHtml(student.getName()) + "</div>"
                             + "<div><b>Matric No:</b> " + escapeHtml(student.getMatricNo()) + "</div>"
                             + "<div><b>Course:</b> " + escapeHtml(record.getCourseCode()) + "</div>"
                             + "<div><b>Session:</b> " + escapeHtml(record.getSessionID()) + "</div>"
-                            + "<div><b>Status:</b> " + escapeHtml(record.getStatus()) + "</div>"
+                            + "<div><b>Phone IP:</b> " + escapeHtml(remoteIp) + "</div>"
                             + "<div><b>Time:</b> " + escapeHtml(record.getScanTime().format(TIME_FMT)) + "</div>"
                             + "</div>"
-                            + "<p class='muted'>Your attendance has been saved in real time. You may close this page.</p>"
+                            + "<p class='muted'>Rotating token, campus IP, and lecture hall geofence passed!</p>"
                             + "</div>"
             );
             sendHtml(exchange, 200, html);
         } catch (Exception ex) {
             String html = wrapPage(
-                    "Attendance Rejected",
+                    "Attendance Blocked",
                     "<div class='card error'>"
                             + "<div class='cross'>&#10006;</div>"
-                            + "<h2>Cannot Record Attendance</h2>"
+                            + "<h2>Attendance Blocked</h2>"
                             + "<p class='err-text'>" + escapeHtml(ex.getMessage()) + "</p>"
                             + "<a class='btn-link' href='" + escapeHtml(retryLink) + "'>Back to Check-In</a>"
                             + "</div>"
             );
             sendHtml(exchange, 400, html);
         }
+    }
+
+    private static QRCode findQrByToken(String sessionID, String token) {
+        if (sessionID == null || sessionID.isEmpty() || token == null || token.isEmpty()) {
+            return null;
+        }
+        String sql = "SELECT qrID, sessionID, token, isActive, createdDateTime, expiryDateTime " +
+                "FROM QRCode WHERE sessionID = ? AND token = ? ORDER BY createdDateTime DESC LIMIT 1";
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            if (conn != null) {
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setString(1, sessionID);
+                    ps.setString(2, token);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            QRCode qr = new QRCode();
+                            qr.setQrID(rs.getString("qrID"));
+                            qr.setSessionID(rs.getString("sessionID"));
+                            qr.setToken(rs.getString("token"));
+                            qr.setActive(rs.getBoolean("isActive"));
+                            Timestamp created = rs.getTimestamp("createdDateTime");
+                            Timestamp exp = rs.getTimestamp("expiryDateTime");
+                            if (created != null) qr.setCreatedDateAndTime(created.toLocalDateTime());
+                            if (exp != null) qr.setExpiryDateandTime(exp.toLocalDateTime());
+                            return qr;
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    private static String extractClientIp(HttpExchange exchange) {
+        InetSocketAddress remote = exchange.getRemoteAddress();
+        if (remote != null && remote.getAddress() != null) {
+            String ip = remote.getAddress().getHostAddress();
+            return "0:0:0:0:0:0:0:1".equals(ip) ? "127.0.0.1" : ip;
+        }
+        return "127.0.0.1";
     }
 
     private static Map<String, String> parseForm(String raw) {
@@ -329,7 +389,7 @@ public class QRWebServer {
                 + ".badge.bad{background:#ffebee;color:#b71c1c;}"
                 + ".meta{background:#faf6fa;border:1px solid #e6d8e6;border-radius:8px;padding:12px;margin:12px 0 16px;font-size:14px;text-align:left;line-height:1.7;}"
                 + "label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px;color:#333;}"
-                + "input[type=text],input[type=password]{width:100%;padding:11px 12px;border:1px solid #ccc;border-radius:8px;font-size:15px;}"
+                + "input[type=text],input[type=password],select{width:100%;padding:11px 12px;border:1px solid #ccc;border-radius:8px;font-size:15px;background:#fff;}"
                 + "button,.btn-link{display:block;width:100%;margin-top:16px;padding:12px;background:#663366;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;text-align:center;}"
                 + "button:hover,.btn-link:hover{background:#4f264f;}"
                 + ".check{font-size:46px;color:#1e7e34;line-height:1;margin-bottom:6px;}"

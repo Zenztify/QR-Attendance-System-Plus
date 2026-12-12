@@ -41,9 +41,9 @@ Java Swing + MySQL desktop application for managing class attendance via QR code
    - *(Alternatively, if you have Maven installed on PATH, run `mvn compile exec:java` in the terminal.)*
 5. **Scanning QR Codes with Your Smartphone Camera:**
    - Connect your **laptop and smartphone to the same Wi-Fi network or mobile hotspot**.
-   - Log in as `lecturer` (`1234`) → open **Generate QR Code** → confirm the detected Wi-Fi/Hotspot IP → click **Generate QR**.
+   - Log in as `lecturer` (`1234`) → open **Generate QR Code** → confirm the detected Wi-Fi/Hotspot IP → click **Start Rotating QR** (Sprint 2) or **Generate QR** (Sprint 1).
    - If Windows Defender Firewall prompts on first run, check **Private & Public networks → Allow access** for Java (`port 8080`).
-   - Point your phone camera at the QR code on screen → open the link → log in with a student account (e.g., `ameer` / `1234`) → tap **Mark My Attendance**!
+   - Point your phone camera at the QR code on screen → open the link → log in with a student account (e.g., `ameer` / `1234`) → tap **Mark Attendance**!
 
 ---
 
